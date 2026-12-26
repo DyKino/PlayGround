@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>AEROLIFT // Relief Operation</title>
+  <style>
+    :root { --amber:#ffbd3e; --cyan:#61d8ff; --ink:#07131d; --panel:rgba(8,21,31,.86); }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#07131d; font-family:"Trebuchet MS",Inter,system-ui,sans-serif; color:#eaf7ff; }
+    #game { position:fixed; inset:0; }
+    canvas { display:block; }
+    .grain { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:.13; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E"); mix-blend-mode:screen; }
+    #hud { position:fixed; inset:0; z-index:10; pointer-events:none; }
+    .topbar { position:absolute; left:28px; right:28px; top:22px; display:flex; align-items:flex-start; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:12px; text-shadow:0 2px 12px #000; }
+    .brand-mark { width:42px; height:42px; border:1px solid rgba(255,255,255,.5); border-radius:50%; display:grid; place-items:center; background:rgba(5,20,30,.56); }
+    .brand-mark:after { content:""; width:18px; height:18px; border:3px solid var(--cyan); border-radius:50%; border-left-color:transparent; transform:rotate(-35deg); }
+    .brand b { display:block; font-size:16px; letter-spacing:3px; }
+    .brand small { display:block; margin-top:4px; color:#a9bbc5; font-size:9px; letter-spacing:2.2px; }
+    .mission { width:min(390px,32vw); padding:12px 14px 10px; background:linear-gradient(90deg,transparent,rgba(7,19,29,.76)); border-right:2px solid var(--amber); text-align:right; }
+    .mission .eyebrow { color:var(--amber); font-size:9px; letter-spacing:2.5px; }
+    .mission h2 { font-size:13px; margin:5px 0 8px; letter-spacing:.6px; }
+    .progress { height:3px; background:rgba(255,255,255,.14); }
+    .progress i { display:block; height:100%; width:0%; background:var(--amber); box-shadow:0 0 10px var(--amber); transition:.4s; }
+    .left-stack { position:absolute; left:28px; bottom:28px; width:220px; }
+    .gauge { position:relative; width:104px; height:104px; border-radius:50%; border:1px solid rgba(199,227,238,.32); background:rgba(6,18,27,.72); display:grid; place-items:center; box-shadow:0 8px 28px rgba(0,0,0,.25); }
+    .gauge:before { content:""; position:absolute; inset:8px; border-radius:50%; border:2px solid rgba(255,255,255,.09); border-top-color:var(--amber); border-right-color:var(--amber); transform:rotate(35deg); }
+    .gauge strong { font-size:27px; line-height:1; }
+    .gauge span { display:block; text-align:center; font-size:9px; letter-spacing:1.6px; color:#a9bbc5; margin-top:5px; }
+    .cargo { margin-top:-22px; margin-left:78px; width:142px; padding:10px 12px; border-left:2px solid var(--cyan); background:rgba(6,18,27,.82); }
+    .cargo-head { display:flex; justify-content:space-between; color:#a9bbc5; font-size:9px; letter-spacing:1.3px; }
+    .cargo-items { display:flex; gap:6px; margin-top:8px; }
+    .cargo-items i { width:26px; height:26px; border:1px solid rgba(255,255,255,.16); display:grid; place-items:center; font-style:normal; color:var(--cyan); font-size:12px; background:rgba(97,216,255,.06); }
+    .altitude { position:absolute; right:28px; bottom:30px; width:118px; text-align:right; }
+    .altitude .line { height:1px; background:rgba(255,255,255,.28); margin:7px 0; }
+    .altitude b { font-size:24px; letter-spacing:1px; }
+    .altitude span { color:#a9bbc5; font-size:9px; letter-spacing:2px; }
+    .compass { position:absolute; left:50%; bottom:23px; width:310px; transform:translateX(-50%); height:46px; overflow:hidden; text-align:center; }
+    .compass-track { width:100%; color:#b9cad2; font-size:10px; letter-spacing:18px; white-space:nowrap; transform:translateX(-50px); }
+    .compass-line { width:1px; height:12px; background:var(--amber); margin:-2px auto 0; box-shadow:0 0 8px var(--amber); }
+    .crosshair { position:absolute; left:50%; top:50%; width:34px; height:34px; transform:translate(-50%,-50%); border:1px solid rgba(255,255,255,.48); border-radius:50%; }
+    .crosshair:before,.crosshair:after { content:""; position:absolute; background:rgba(255,255,255,.55); }
+    .crosshair:before { width:12px; height:1px; left:10px; top:16px; }
+    .crosshair:after { height:12px; width:1px; left:16px; top:10px; }
+    #prompt { position:absolute; left:50%; bottom:92px; transform:translateX(-50%) translateY(12px); opacity:0; transition:.25s; pointer-events:auto; padding:10px 16px; border:1px solid rgba(97,216,255,.5); background:rgba(5,17,25,.94); font-size:11px; letter-spacing:1px; text-align:center; }
+    #prompt.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    #prompt kbd { display:inline-block; margin-right:8px; color:#07131d; background:var(--cyan); border-radius:3px; padding:3px 7px; font-weight:bold; }
+    #intro { position:fixed; z-index:30; inset:0; display:flex; align-items:center; background:linear-gradient(90deg,rgba(4,13,20,.88) 0%,rgba(4,13,20,.58) 42%,transparent 75%),radial-gradient(circle at 75% 50%,transparent,rgba(4,13,20,.18)); }
+    #intro.hidden { display:none; }
+    .intro-card { margin-left:8vw; max-width:520px; }
+    .intro-card .tag { color:var(--amber); font-size:10px; letter-spacing:4px; }
+    .intro-card h1 { margin:18px 0 10px; font-size:52px; line-height:.92; letter-spacing:-2px; }
+    .intro-card h1 em { display:block; color:var(--cyan); font-style:normal; font-weight:300; }
+    .intro-card p { max-width:430px; color:#bbcad2; line-height:1.7; font-size:13px; }
+    .brief { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:24px 0; }
+    .brief div { border-top:1px solid rgba(255,255,255,.18); padding-top:9px; }
+    .brief b { display:block; color:var(--amber); font-size:18px; }
+    .brief span { color:#91a8b4; font-size:9px; letter-spacing:1.2px; }
+    #start { pointer-events:auto; border:0; background:var(--amber); color:#15202a; height:48px; padding:0 24px; font-weight:900; letter-spacing:1.8px; cursor:pointer; box-shadow:0 8px 30px rgba(255,189,62,.18); }
+    #start:hover { background:#ffd16f; }
+    #touch { display:none; position:absolute; inset:auto 0 18px; justify-content:space-between; padding:0 18px; pointer-events:none; }
+    .stick { width:78px; height:78px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(6,18,27,.44); pointer-events:auto; position:relative; }
+    .stick:after { content:""; position:absolute; width:30px; height:30px; border-radius:50%; background:rgba(97,216,255,.35); left:23px; top:23px; }
+    .touch-action { pointer-events:auto; width:66px; height:66px; border-radius:50%; border:1px solid var(--cyan); background:rgba(6,18,27,.7); color:white; }
+    @media (pointer:coarse),(max-width:760px) { #touch { display:flex; } .crosshair,.altitude,.left-stack { opacity:.85 } .topbar { left:14px; right:14px; top:12px } .brand small { display:none } .mission { width:190px } .mission h2 { font-size:11px } .left-stack { left:14px; bottom:108px } .gauge { width:82px;height:82px}.gauge strong{font-size:21px}.cargo{margin-left:64px}.altitude{right:14px;bottom:112px}.compass{display:none} #prompt{bottom:130px}.intro-card{margin:0 24px}.intro-card h1{font-size:40px}.intro-card p{font-size:12px}.brief{max-width:420px} }
+  </style>
+</head>
+<body>
+  <div id="game"></div><div class="grain"></div>
+  <div id="hud">
+    <div class="topbar"><div class="brand"><div class="brand-mark"></div><div><b>AEROLIFT</b><small>RELIEF OPERATIONS</small></div></div><div class="mission"><div class="eyebrow">ACTIVE SORTIE · 04</div><h2 id="missionText">Secure food supplies · 0 / 3</h2><div class="progress"><i id="missionProgress"></i></div></div></div>
+    <div class="crosshair"></div>
+    <div class="left-stack"><div class="gauge"><div><strong id="fuel">100</strong><span>FUEL %</span></div></div><div class="cargo"><div class="cargo-head"><span>CARGO</span><b id="cargoCount">0 / 6</b></div><div class="cargo-items" id="cargoItems"></div></div></div>
+    <div class="compass"><div class="compass-track">S&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;SW&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;W&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;NW&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;N&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;NE&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;E&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;SE</div><div class="compass-line"></div></div>
+    <div class="altitude"><b id="speed">240</b><span> KM/H</span><div class="line"></div><span id="altitude">1,840 M</span></div>
+    <div id="prompt"><kbd>E</kbd><span id="promptText">COLLECT SUPPLY</span></div>
+    <div id="touch"><div class="stick" id="stick"></div><button class="touch-action" id="touchAction">E</button></div>
+  </div>
+  <div id="intro"><div class="intro-card"><div class="tag">OPERATION // HIGHWATER</div><h1>FLY FOR<em>THE NEEDY.</em></h1><p>Carry essential supplies across a storm-cut archipelago. Land near marked outposts, collect cargo, refuel at any of 200 depots, and deliver aid before the fuel runs dry.</p><div class="brief"><div><b>200</b><span>REFUEL DEPOTS</span></div><div><b>12</b><span>DELIVERY ZONES</span></div><div><b>01</b><span>AIRCRAFT</span></div></div><button id="start">BEGIN SORTIE</button></div></div>
+  <script type="module" src="/game.js"></script>
+</body>
+</html>
